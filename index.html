@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>داشبورد ترید + کیف پول</title>
+
+<style>
+body{margin:0;font-family:tahoma;background:#0b1220;color:white;}
+header{padding:20px;background:#111827;text-align:center;font-size:22px;font-weight:bold;}
+.container{width:95%;margin:auto;}
+.box{background:#111827;padding:15px;border-radius:10px;margin:15px 0;}
+button{padding:8px 12px;border:none;border-radius:6px;background:#1e293b;color:white;cursor:pointer;}
+button:hover{background:#334155;}
+input{padding:6px;border-radius:6px;border:none;width:100px;}
+.green{color:#22c55e;}
+.red{color:#ef4444;}
+.chart-box{height:60vh;margin-top:20px;}
+#tradingview_chart{width:100%;height:100%;}
+</style>
+</head>
+<body>
+
+<header>🚀 سیستم خرید و فروش آزمایشی</header>
+
+<div class="container">
+
+<div class="box">
+<h3>💰 کیف پول</h3>
+موجودی USDT: <span id="balance" class="green">1000</span>
+</div>
+
+<div class="box">
+<h3>📈 خرید / فروش BTC</h3>
+قیمت فعلی: <span id="price">در حال دریافت...</span><br><br>
+
+مقدار BTC:
+<input type="number" id="amount" step="0.001">
+<button onclick="buy()">خرید</button>
+<button onclick="sell()">فروش</button>
+
+<p>پوزیشن شما: <span id="position">0</span> BTC</p>
+<p>سود / ضرر: <span id="pnl">0</span></p>
+</div>
+
+<div class="chart-box">
+<div id="tradingview_chart"></div>
+</div>
+
+</div>
+
+<script src="https://s3.tradingview.com/tv.js"></script>
+
+<script>
+// ====== چارت ======
+new TradingView.widget({
+  autosize: true,
+  symbol: "BINANCE:BTCUSDT",
+  interval: "60",
+  theme: "dark",
+  container_id: "tradingview_chart"
+});
+
+// ====== سیستم ترید ======
+let balance = 1000;
+let position = 0;
+let entryPrice = 0;
+let currentPrice = 0;
+
+async function getPrice(){
+    const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd");
+    const data = await res.json();
+    currentPrice = data.bitcoin.usd;
+    document.getElementById("price").innerText = "$"+currentPrice;
+    updatePNL();
+}
+
+function buy(){
+    let amount = parseFloat(document.getElementById("amount").value);
+    if(!amount || amount<=0) return alert("مقدار نامعتبر");
+    let cost = amount * currentPrice;
+    if(cost > balance) return alert("موجودی کافی نیست");
+
+    balance -= cost;
+    position += amount;
+    entryPrice = currentPrice;
+
+    updateUI();
+}
+
+function sell(){
+    let amount = parseFloat(document.getElementById("amount").value);
+    if(!amount || amount<=0) return alert("مقدار نامعتبر");
+    if(amount > position) return alert("بیشتر از پوزیشن داری!");
+
+    balance += amount * currentPrice;
+    position -= amount;
+
+    if(position === 0) entryPrice = 0;
+
+    updateUI();
+}
+
+function updatePNL(){
+    let pnl = 0;
+    if(position > 0){
+        pnl = (currentPrice - entryPrice) * position;
+    }
+    document.getElementById("pnl").innerText = pnl.toFixed(2);
+    document.getElementById("pnl").className = pnl>=0 ? "green":"red";
+}
+
+function updateUI(){
+    document.getElementById("balance").innerText = balance.toFixed(2);
+    document.getElementById("position").innerText = position.toFixed(4);
+    updatePNL();
+}
+
+setInterval(getPrice,5000);
+getPrice();
+</script>
+
+</body>
+</html>
